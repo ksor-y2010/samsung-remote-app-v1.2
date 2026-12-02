@@ -1,0 +1,12 @@
+{
+  "name": "samsung-remote-app",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "echo Web ready"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
