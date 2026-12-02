@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Samsung TV Remote</title>
+<style>
+  :root {
+    --bg: #121214;
+    --card: #1e1e24;
+    --btn: #2a2a32;
+    --btn-active: #3e3e4a;
+    --accent: #007aff;
+    --danger: #ff3b30;
+    --success: #34c759;
+    --text: #f2f2f7;
+    --muted: #8e8e93;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .container { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Khung dò tìm & danh sách TV */
+  .conn-box {
+    background: var(--card); padding: 12px; border-radius: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .scan-header { display: flex; justify-content: space-between; align-items: center; }
+  .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
+  .dot.ok { background: var(--success); }
+
+  .btn-scan { padding: 8px 12px; font-size: 13px; background: var(--accent); border-radius: 10px; }
+  .tv-list { display: flex; flex-direction: column; gap: 6px; }
+  .tv-item {
+    background: var(--btn); padding: 10px 12px; border-radius: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; border: 1px solid transparent;
+  }
+  .tv-item.active { border-color: var(--success); background: #1e2e24; }
+  .tv-name { font-size: 14px; font-weight: 600; }
+  .tv-ip { font-size: 12px; color: var(--muted); }
+
+  /* Nhập IP dự phòng (ẩn gọn) */
+  .manual-toggle { font-size: 12px; color: var(--accent); text-align: right; cursor: pointer; }
+  .conn-row { display: none; gap: 8px; margin-top: 4px; }
+  .conn-row.show { display: flex; }
+  input {
+    flex: 1; background: var(--btn); border: 1px solid #3a3a44; color: var(--text);
+    padding: 9px 12px; border-radius: 10px; font-size: 14px; outline: none; user-select: text;
+  }
+
+  /* Nút bấm chung */
+  button {
+    background: var(--btn); color: var(--text); border: none; border-radius: 14px;
+    padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: transform 0.08s, background 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  button:active { transform: scale(0.94); background: var(--btn-active); }
+  .btn-power { background: var(--danger); width: 52px; height: 52px; border-radius: 50%; font-size: 18px; }
+
+  .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+
+  /* D-Pad */
+  .dpad {
+    background: var(--card); border-radius: 28px; padding: 16px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    aspect-ratio: 1 / 1; max-width: 260px; margin: 0 auto; width: 100%;
+  }
+  .dpad button { border-radius: 18px; font-size: 18px; }
+  .dpad .ok-btn { background: var(--accent); border-radius: 50%; font-size: 16px; }
+
+  .nav-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+  .rocker-group { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .rocker {
+    background: var(--card); border-radius: 20px; padding: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .rocker button { width: 100%; padding: 16px 0; font-size: 18px; }
+  .rocker span { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; }
+
+  .apps-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .app-yt { color: #ff453a; }
+  .app-nf { color: #e50914; }
+  .app-web { color: #5ac8fa; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Danh sách TV tự động quét -->
+  <div class="conn-box">
+    <div class="scan-header">
+      <div class="status">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">Đang quét TV trên Wi-Fi...</span>
+      </div>
+      <button class="btn-scan" onclick="scanTVs()">Quét lại</button>
+    </div>
+
+    <div class="tv-list" id="tvList"></div>
+
+    <div class="manual-toggle" onclick="toggleManual()">Nhập IP thủ công ▾</div>
+    <div class="conn-row" id="manualRow">
+      <input type="text" id="tvIp" placeholder="VD: 192.168.1.15" inputmode="decimal">
+      <button class="btn-scan" onclick="connectTV(document.getElementById('tvIp').value.trim())">Kết nối</button>
+    </div>
+  </div>
+
+  <!-- Nguồn & Gõ chữ -->
+  <div class="top-bar">
+    <button class="btn-power" onclick="sendKey('KEY_POWER')" title="Tắt TV">⏻</button>
+    <button onclick="sendKey('KEY_SOURCE')">Nguồn vào</button>
+    <button onclick="promptText()">⌨️ Nhập chữ</button>
+  </div>
+
+  <!-- D-Pad điều hướng -->
+  <div class="dpad">
+    <div></div>
+    <button onclick="sendKey('KEY_UP')">▲</button>
+    <div></div>
+    <button onclick="sendKey('KEY_LEFT')">◀</button>
+    <button class="ok-btn" onclick="sendKey('KEY_ENTER')">OK</button>
+    <button onclick="sendKey('KEY_RIGHT')">▶</button>
+    <div></div>
+    <button onclick="sendKey('KEY_DOWN')">▼</button>
+    <div></div>
+  </div>
+
+  <!-- Back / Home / Mute -->
+  <div class="nav-row">
+    <button onclick="sendKey('KEY_RETURN')">↩ Trở về</button>
+    <button onclick="sendKey('KEY_HOME')">⌂ Home</button>
+    <button onclick="sendKey('KEY_MUTE')">🔇 Tắt tiếng</button>
+  </div>
+
+  <!-- Âm lượng & Kênh -->
+  <div class="rocker-group">
+    <div class="rocker">
+      <button onclick="sendKey('KEY_VOLUP')">+</button>
+      <span>ÂM LƯỢNG</span>
+      <button onclick="sendKey('KEY_VOLDOWN')">−</button>
+    </div>
+    <div class="rocker">
+      <button onclick="sendKey('KEY_CHUP')">▲</button>
+      <span>KÊNH</span>
+      <button onclick="sendKey('KEY_CHDOWN')">▼</button>
+    </div>
+  </div>
+
+  <!-- Mở nhanh ứng dụng -->
+  <div class="apps-row">
+    <button class="app-yt" onclick="launchApp('111299001912')">YouTube</button>
+    <button class="app-nf" onclick="launchApp('3201907018807')">Netflix</button>
+    <button class="app-web" onclick="launchApp('org.tizen.browser')">Trình duyệt</button>
+  </div>
+</div>
+
+<script>
+  let ws = null;
+  let currentIp = localStorage.getItem("samsung_tv_ip") || "";
+  const APP_NAME = btoa("PhoneRemote");
+
+  function setStatus(connected, text) {
+    document.getElementById("statusDot").className = "dot" + (connected ? " ok" : "");
+    document.getElementById("statusText").textContent = text;
+  }
+
+  function toggleManual() {
+    document.getElementById("manualRow").classList.toggle("show");
+  }
+
+  // Gọi Plugin Native Android để quét SSDP
+  async function scanTVs() {
+    const listEl = document.getElementById("tvList");
+    setStatus(ws && ws.readyState === WebSocket.OPEN, "Đang tìm TV cùng Wi-Fi...");
+
+    try {
+      const TvScanner = window.Capacitor?.Plugins?.TvScanner;
+      if (!TvScanner) {
+        setStatus(false, "Chạy trên trình duyệt: hãy nhập IP thủ công");
+        document.getElementById("manualRow").classList.add("show");
+        return;
+      }
+
+      const res = await TvScanner.scan();
+      const tvs = res.tvs || [];
+      listEl.innerHTML = "";
+
+      if (tvs.length === 0) {
+        setStatus(false, "Không tìm thấy TV nào (Kiểm tra Wi-Fi)");
+        return;
+      }
+
+      tvs.forEach(tv => {
+        const item = document.createElement("div");
+        item.className = "tv-item" + (tv.ip === currentIp ? " active" : "");
+        item.innerHTML = `
+          <div>
+            <div class="tv-name">📺 ${tv.name}</div>
+            <div class="tv-ip">${tv.ip}</div>
+          </div>
+          <span style="font-size:13px;color:var(--accent)">Chọn</span>
+        `;
+        item.onclick = () => connectTV(tv.ip);
+        listEl.appendChild(item);
+      });
+
+      // Nếu chỉ có 1 TV và chưa kết nối thì tự kết nối luôn
+      if (tvs.length === 1 && (!ws || ws.readyState !== WebSocket.OPEN)) {
+        connectTV(tvs[0].ip);
+      } else if (!ws || ws.readyState !== WebSocket.OPEN) {
+        setStatus(false, `Tìm thấy ${tvs.length} TV, hãy bấm chọn`);
+      }
+    } catch (e) {
+      setStatus(false, "Lỗi quét mạng: " + e.message);
+    }
+  }
+
+  function connectTV(ip) {
+    if (!ip) return;
+    currentIp = ip;
+    localStorage.setItem("samsung_tv_ip", ip);
+    document.getElementById("tvIp").value = ip;
+
+    if (ws) ws.close();
+    setStatus(false, `Đang kết nối ${ip}...`);
+
+    // Lưu token riêng theo từng IP TV
+    const savedToken = localStorage.getItem(`samsung_token_${ip}`) || "";
+    const tokenParam = savedToken ? `&token=${savedToken}` : "";
+    const url = `wss://${ip}:8002/api/v2/channels/samsung.remote.control?name=${APP_NAME}${tokenParam}`;
+
+    ws = new WebSocket(url);
+
+    ws.onopen = () => {
+      setStatus(true, `Đã kết nối: ${ip}`);
+      highlightSelected(ip);
+    };
+
+    ws.onmessage = (event) => {
+      const res = JSON.parse(event.data);
+      if (res.event === "ms.channel.connect" && res.data?.token) {
+        localStorage.setItem(`samsung_token_${ip}`, res.data.token);
+        setStatus(true, `Đã kết nối & lưu quyền (${ip})`);
+      }
+    };
+
+    ws.onerror = () => setStatus(false, `Không thể kết nối tới ${ip}`);
+    ws.onclose = () => setStatus(false, "Đã ngắt kết nối");
+  }
+
+  function highlightSelected(ip) {
+    document.querySelectorAll(".tv-item").forEach(el => {
+      el.classList.toggle("active", el.querySelector(".tv-ip").textContent === ip);
+    });
+  }
+
+  function sendKey(keyCode) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      if (currentIp) connectTV(currentIp);
+      else scanTVs();
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate(25);
+    ws.send(JSON.stringify({
+      method: "ms.remote.control",
+      params: { Cmd: "Click", DataOfCmd: keyCode, Option: "false", TypeOfRemote: "SendRemoteKey" }
+    }));
+  }
+
+  function promptText() {
+    const text = prompt("Nhập chữ muốn gửi lên TV:");
+    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+    const b64Text = btoa(unescape(encodeURIComponent(text)));
+    ws.send(JSON.stringify({
+      method: "ms.remote.control",
+      params: { Cmd: b64Text, DataOfCmd: "base64", TypeOfRemote: "SendInputString" }
+    }));
+  }
+
+  function launchApp(appId) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      if (currentIp) connectTV(currentIp);
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate(35);
+    ws.send(JSON.stringify({
+      method: "ms.channel.emit",
+      params: { event: "ed.apps.launch", to: "host", data: { appId: appId, action_type: "DEEP_LINK" } }
+    }));
+  }
+
+  // Tự động quét khi mở app (và khi bật lại màn hình)
+  window.addEventListener("load", scanTVs);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && (!ws || ws.readyState !== WebSocket.OPEN)) scanTVs();
+  });
+</script>
+</body>
+</html>
